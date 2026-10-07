@@ -197,47 +197,6 @@ export const PROCORE_CUSTOM_FIELDS = {
 };
 
 // ---------------------------------------------------------------------------
-// Department — CONFIRMED (Ben, 2026-09-04): Einbau uses the project's
-// Department field on the admin page to indicate who is responsible for it.
-// This is what HANDOFF's PM assignment actually reads/writes — there is no
-// separate "Project Manager" field on the Procore project resource. There is
-// no public Procore endpoint for this dropdown's options (confirmed in
-// punch-worker), so the list is hardcoded, same as punch-worker does it.
-//
-// CAUTION (Ben): this list mixes real current PMs, people who no longer work
-// at Einbau, and non-person buckets ("Project Management", "Back Log", etc).
-// It is NOT a valid PM-candidate list on its own — HANDOFF's assignment engine
-// uses its own `users` table (role='pm', active=true, procore_department_id
-// set) as the curated candidate roster, and only uses this list to resolve a
-// department id to a display name and to populate the admin mapping UI.
-// ---------------------------------------------------------------------------
-export const PROCORE_DEPARTMENTS = [
-  { id: 1, name: "PM 1" },
-  { id: 2, name: "PM 2" },
-  { id: 3, name: "PM 3" },
-  { id: 4, name: "PM 4" },
-  { id: 5, name: "PM 5" },
-  { id: 562949953454803, name: "Project Management" },
-  { id: 562949953454805, name: "Project Logistics" },
-  { id: 562949953454802, name: "Project Estimation" },
-  { id: 6, name: "PM 6" },
-  { id: 7, name: "PM 7" },
-  { id: 8, name: "PM 8" },
-  { id: 9, name: "PM 9" },
-  { id: 10, name: "PM 10" },
-  { id: 11, name: "PM 11" },
-  { id: 12, name: "PM 12" },
-  { id: 13, name: "PM 13" },
-  { id: 14, name: "PM 14" },
-  { id: 15, name: "PM 15" },
-  { id: 16, name: "PM 16" },
-  { id: 17, name: "PM 17" },
-  { id: 562949953453261, name: "Back Log" },
-  { id: 18, name: "PM 18" },
-  { id: 19, name: "PM 19" },
-];
-
-// ---------------------------------------------------------------------------
 // Project regions (Einbau branches) + timezones — for the gate's Region /
 // Timezone tasks. Regions are live (confirmed by probe 2026-09-05:
 // /companies/{co}/project_regions -> [{id, name:"Einbau GTA"}, ...]).
@@ -351,7 +310,8 @@ export const PROJECT = {
   },
 
   // CONFIRMED (Ben, 2026-09-04): assignment is written via the project's
-  // Department field, `department_ids: [id]` — see PROCORE_DEPARTMENTS above.
+  // Department field, `department_ids: [id]`. The id comes from a person's
+  // auth-worker department (see auth.js resolveHandoffActor / pm roster).
   // `departmentId` here is one of that list's numeric ids (resolved from the
   // curated HANDOFF `users` row for the chosen PM, not typed free-form).
   buildAssignedPmPatch({ companyId, departmentId }) {
@@ -366,8 +326,8 @@ export const PROJECT = {
   listPath: () => `/projects`,
 
   // CONFIRMED shape (probe 2026-09-05): `project.departments` is an ARRAY of
-  // {id, name} — e.g. [{"id":123,"name":"Jane Example"}] —
-  // matching PROCORE_DEPARTMENTS exactly. Only present on the single GET.
+  // {id, name} — e.g. [{"id":123,"name":"Jane Example"}].
+  // Only present on the single GET.
   // Einbau's admin-page UI is single-select in practice, so the first entry is
   // treated as *the* responsible department/PM. extractPm returns the id as a
   // string to line up with pm_affinity / pm_workload_cache / users without a
