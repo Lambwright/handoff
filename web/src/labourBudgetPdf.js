@@ -19,10 +19,18 @@ const PAGE_H = 612;
 const M = 36;
 const INK = rgb(0.1, 0.1, 0.1);
 const MUTED = rgb(0.4, 0.4, 0.4);
-const GREEN = rgb(0.435, 0.702, 0.361); // Einbau green -- HANDOFF's own --green token (#6FB35C)
+const WHITE = rgb(1, 1, 1);
+// Two-accent branding (Ben, 2026-11-27): a darker Einbau green (HANDOFF's
+// --green token darkened, same relationship as accentPresets.js's own
+// "forest"/"forest dark" pair, #6FB35C -> #559244) plus dark grey as the
+// second accent -- the light-green-tinted bands from the first pass read
+// too pale, so the group-header band is now filled solid with the grey and
+// lettered in white for contrast.
+const GREEN = rgb(0.333, 0.573, 0.267); // #559244
+const GREY = rgb(0.278, 0.278, 0.278); // #474747
 const RULE = rgb(0.82, 0.82, 0.82);
-const HEAD_BG = rgb(0.9, 0.95, 0.88);
-const GROUP_BG = rgb(0.86, 0.92, 0.83);
+const HEAD_BG = rgb(0.93, 0.93, 0.93);
+const GROUP_BG = GREY;
 
 const safe = (s) =>
   String(s ?? "")
@@ -113,7 +121,7 @@ export async function buildLabourBudgetPdf(data) {
 
   const drawGroupHead = (label) => {
     page.drawRectangle({ x: x0, y: y - 16, width: tableW, height: 18, color: GROUP_BG });
-    text(label, x0 + 4, y - 11, { size: 9, f: bold });
+    text(label, x0 + 4, y - 11, { size: 9, f: bold, color: WHITE });
     y -= 20;
     drawColumnHead();
   };

@@ -736,9 +736,13 @@ export const BUDGET = {
     const flatParts = flat.split(".");
     const descParts = desc.split(".");
     const hasSubJob = flatParts.length >= 3 && descParts.length >= 3;
+    // Site crews don't need the Labor/Material suffix segment either (Ben,
+    // 2026-11-27) -- only drop it when it looks like one (a short letter
+    // code, e.g. "L"), never a real code's own last segment.
+    const dropSuffix = (parts) => (parts.length > 1 && /^[A-Za-z]{1,2}$/.test(parts[parts.length - 1]) ? parts.slice(0, -1) : parts);
     return {
       sub_job: hasSubJob ? descParts[0].trim() : null,
-      budget_code: hasSubJob ? flatParts.slice(1).join(".") : flat,
+      budget_code: dropSuffix(hasSubJob ? flatParts.slice(1) : flatParts).join("."),
       description: hasSubJob ? descParts.slice(1).join(".").trim() : desc,
     };
   },
