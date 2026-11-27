@@ -126,12 +126,32 @@ export async function buildLabourBudgetPdf(data) {
     drawColumnHead();
   };
 
+  // A subtotal (per sub job) and a grand total at the end (Ben, 2026-11-27) --
+  // both just sum the HOURS column already drawn above them, same number the
+  // crew sees per line, so the tie-out is visual and exact.
+  const hoursColIndex = COLS.findIndex((c) => c.key === "hours");
+  const hoursColX = x0 + COLS.slice(0, hoursColIndex).reduce((a, c) => a + c.w, 0);
+  const hoursColW = COLS[hoursColIndex].w;
+  const drawSummaryRow = (label, hours, strong = false) => {
+    const rowH = 20;
+    if (y - rowH < M) newPage();
+    const color = strong ? GREEN : INK;
+    page.drawLine({ start: { x: x0, y: y + 2 }, end: { x: x0 + tableW, y: y + 2 }, thickness: strong ? 1.4 : 0.8, color });
+    const size = strong ? 10 : 9;
+    const hTxt = hoursText(hours);
+    text(label, x0 + 4, y - 13, { size, f: bold, color });
+    text(hTxt, hoursColX + hoursColW - 4 - bold.widthOfTextAtSize(hTxt, size), y - 13, { size, f: bold, color });
+    y -= rowH;
+  };
+
   let totalRows = 0;
+  let grandHours = 0;
   for (const group of data.groups) {
     const label = group.sub_job || "General";
     if (y - 55 < M) newPage(); // a group header + at least one row needs headroom
     drawGroupHead(label);
 
+    let groupHours = 0;
     group.items.forEach((item) => {
       const cells = {
         description: item.description,
@@ -162,9 +182,16 @@ export async function buildLabourBudgetPdf(data) {
       page.drawLine({ start: { x: x0, y: y - rowH + 3 }, end: { x: x0 + tableW, y: y - rowH + 3 }, thickness: 0.4, color: RULE });
       y -= rowH;
       totalRows += 1;
+      groupHours += item.hours || 0;
     });
+
+    drawSummaryRow(`Subtotal - ${label}`, groupHours);
+    grandHours += groupHours;
     y -= 8; // breathing room between groups
   }
+
+  y -= 6;
+  drawSummaryRow("GRAND TOTAL", grandHours, true);
 
   return doc.save();
 }
