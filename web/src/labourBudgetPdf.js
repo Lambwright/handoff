@@ -1,25 +1,28 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 // Builds the Labour Budget PDF a field crew references on site: no dollar
-// figures, hours rounded down to the nearest 15 min, broken up by sub job —
-// same pdf-lib pattern TALLY's exportPdf.js already proves live. Built
-// entirely in the browser from the shaped data worker/src/labour-budget.js
-// returns; nothing new is stored or sent anywhere.
+// figures, broken up by sub job — same pdf-lib pattern TALLY's exportPdf.js
+// already proves live. Built entirely in the browser from the shaped data
+// worker/src/labour-budget.js returns; nothing new is stored or sent anywhere.
 //
 // Ben's explicit layout ask (2026-11-05): every column fits on one page
 // WIDTH (landscape, not multiple sheets across); a sub job's own header row
 // is redrawn at the top of any new page its rows spill onto, so nobody loses
 // track of which group they're reading mid-page-break.
+//
+// This is a site-facing document (Ben, 2026-11-27): Einbau green branding
+// instead of the orange TALLY/this file both started with, no mention of how
+// hours get rounded, and no estimate/PO numbers -- just project + customer.
 
 const PAGE_W = 792; // US Letter, landscape
 const PAGE_H = 612;
 const M = 36;
 const INK = rgb(0.1, 0.1, 0.1);
 const MUTED = rgb(0.4, 0.4, 0.4);
-const ORANGE = rgb(0.886, 0.529, 0.102);
+const GREEN = rgb(0.435, 0.702, 0.361); // Einbau green -- HANDOFF's own --green token (#6FB35C)
 const RULE = rgb(0.82, 0.82, 0.82);
-const HEAD_BG = rgb(0.95, 0.93, 0.89);
-const GROUP_BG = rgb(0.91, 0.91, 0.91);
+const HEAD_BG = rgb(0.9, 0.95, 0.88);
+const GROUP_BG = rgb(0.86, 0.92, 0.83);
 
 const safe = (s) =>
   String(s ?? "")
@@ -73,13 +76,13 @@ export async function buildLabourBudgetPdf(data) {
   function newPage() {
     page = doc.addPage([PAGE_W, PAGE_H]);
     y = PAGE_H - M;
-    page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: ORANGE });
+    page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: GREEN });
     text(`EINBAU  -  Labour Budget  -  generated ${generated}`, M, y - 2, { size: 8, color: MUTED });
     y -= 20;
   }
 
   // ---- header (first page only — repeat pages just get the thin running header above)
-  page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: ORANGE });
+  page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: GREEN });
   text("Labour Budget", M, y - 16, { size: 18, f: bold });
   text(`generated ${generated}`, PAGE_W - M - 110, y - 14, { size: 8, color: MUTED });
   y -= 38;
@@ -87,8 +90,6 @@ export async function buildLabourBudgetPdf(data) {
   const facts = [
     ["Project", [data.project.project_number, data.project.name].filter(Boolean).join("  -  ") || "-"],
     ["Customer", data.project.customer || "-"],
-    ["PO number", data.project.po_number || "-"],
-    ["Based on estimate", data.proposal ? `${data.proposal.name}${data.proposal.quote_nr ? `  (quote ${data.proposal.quote_nr})` : ""}` : "-"],
   ];
   const colW = (PAGE_W - 2 * M) / 2;
   facts.forEach(([k, v], i) => {
@@ -98,9 +99,6 @@ export async function buildLabourBudgetPdf(data) {
     text(wrap(v, font, 9, colW - 110)[0], cx + 100, cy, { size: 9 });
   });
   y -= Math.ceil(facts.length / 2) * 15 + 16;
-
-  text("No dollar figures — hours shown are rounded DOWN to the nearest 15 minutes.", M, y, { size: 7.5, color: MUTED });
-  y -= 16;
 
   const drawColumnHead = () => {
     page.drawRectangle({ x: x0, y: y - 15, width: tableW, height: 17, color: HEAD_BG });
