@@ -72,7 +72,6 @@ export async function buildLabourBudgetPdf(data) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const generated = new Date().toISOString().slice(0, 10);
 
   let page = doc.addPage([PAGE_W, PAGE_H]);
   let y = PAGE_H - M;
@@ -85,14 +84,13 @@ export async function buildLabourBudgetPdf(data) {
     page = doc.addPage([PAGE_W, PAGE_H]);
     y = PAGE_H - M;
     page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: GREEN });
-    text(`EINBAU  -  Labour Budget  -  generated ${generated}`, M, y - 2, { size: 8, color: MUTED });
+    text("EINBAU  -  Labour Budget", M, y - 2, { size: 8, color: MUTED });
     y -= 20;
   }
 
   // ---- header (first page only — repeat pages just get the thin running header above)
   page.drawRectangle({ x: 0, y: PAGE_H - 8, width: PAGE_W, height: 8, color: GREEN });
   text("Labour Budget", M, y - 16, { size: 18, f: bold });
-  text(`generated ${generated}`, PAGE_W - M - 110, y - 14, { size: 8, color: MUTED });
   y -= 38;
 
   const facts = [
