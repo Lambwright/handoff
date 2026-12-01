@@ -721,28 +721,49 @@ export const BUDGET = {
   version: "v2.0",
   lineItemsPath: (companyId, projectId) => `/companies/${companyId}/projects/${projectId}/budget_line_items`,
 
-  // Splits a wbs_code into its optional sub-job prefix and the rest -- per
-  // budget_details.csv (Ben, 2026-11-05): a sub-job-scoped line's flat_code
-  // AND description both carry the sub job as a leading dot-joined segment
-  // ("01.49-03-01-01-07.L" / "01 - Powder Room.Vanity & Upper Unit/Mirror.Labor");
-  // a line with no sub-job breakdown has neither ("49-01-05-03.L" / "Service
-  // Call" directly) -- confirmed live on two real projects so far (neither
-  // had a sub-job breakdown). The prefixed case is inferred from the CSV, not
-  // yet seen in a live JSON row -- degrades to "no sub-job" rather than
-  // breaking if that inference is ever wrong.
-  splitSubJob(wbsCode) {
+  // Splits a wbs_code into its optional sub-job prefix and the rest. flat_code
+  // is dot-joined [sub_job_code?, cost_code, cost_type?] per Procore's WBS
+  // primer ("budget code is limited to three segments: sub job, cost code,
+  // cost type") -- cost_code's own hierarchy uses hyphens, never dots, so this
+  // split is structural, not a guess.
+  //
+  // Real names for those codes come from the live Sub Jobs / Cost Codes
+  // catalogs (CATALOG below, Ben 2026-12-01 -- "you're not reading the sub
+  // jobs from the project") when `catalogs` is supplied. Without a catalog hit
+  // this degrades to parsing wbs_code.description's own dot-joined text (the
+  // original approach, confirmed live on two projects for the no-sub-job case;
+  // the sub-job-prefixed case there was inferred from a CSV, never confirmed
+  // live) -- so a catalog fetch failure or miss degrades gracefully instead of
+  // breaking.
+  splitSubJob(wbsCode, catalogs = {}) {
     const flat = wbsCode?.flat_code || "";
     const desc = wbsCode?.description || "";
-    const flatParts = flat.split(".");
-    const descParts = desc.split(".");
-    const hasSubJob = flatParts.length >= 3 && descParts.length >= 3;
     // Site crews don't need the Labor/Material suffix segment either (Ben,
     // 2026-11-27) -- only drop it when it looks like one (a short letter
     // code, e.g. "L"), never a real code's own last segment.
     const dropSuffix = (parts) => (parts.length > 1 && /^[A-Za-z]{1,2}$/.test(parts[parts.length - 1]) ? parts.slice(0, -1) : parts);
+    const flatParts = dropSuffix(flat.split("."));
+    const subJobCode = flatParts.length >= 2 && catalogs.subJobsByCode?.has(flatParts[0]) ? flatParts[0] : null;
+    const budgetCode = (subJobCode ? flatParts.slice(1) : flatParts).join(".");
+    const resolvedCostCode = catalogs.costCodesByCode?.get(budgetCode) || null;
+
+    if (subJobCode || resolvedCostCode) {
+      return {
+        sub_job: subJobCode ? catalogs.subJobsByCode.get(subJobCode) : null,
+        budget_code: budgetCode,
+        description: resolvedCostCode || desc,
+      };
+    }
+
+    // Fallback: no catalogs supplied, or neither resolved against them --
+    // parse wbs_code.description's own text the original way. Re-derive
+    // budget_code off this path's own hasSubJob (text-based), not the
+    // catalog-based subJobCode above, which was null here.
+    const descParts = desc.split(".");
+    const hasSubJob = flatParts.length >= 2 && descParts.length >= 3;
     return {
       sub_job: hasSubJob ? descParts[0].trim() : null,
-      budget_code: dropSuffix(hasSubJob ? flatParts.slice(1) : flatParts).join("."),
+      budget_code: hasSubJob ? flatParts.slice(1).join(".") : budgetCode,
       description: hasSubJob ? descParts.slice(1).join(".").trim() : desc,
     };
   },
@@ -758,11 +779,11 @@ export const BUDGET = {
   // [{sub_job, items: [{description, budget_code, quantity, uom, hours}]}]
   // Insertion order preserved (first-seen sub job first); sub-job-less items
   // collected under sub_job: null.
-  groupLineItems(items) {
+  groupLineItems(items, catalogs) {
     const order = [];
     const groups = new Map();
     for (const li of items || []) {
-      const { sub_job, budget_code, description } = BUDGET.splitSubJob(li.wbs_code);
+      const { sub_job, budget_code, description } = BUDGET.splitSubJob(li.wbs_code, catalogs);
       if (!groups.has(sub_job)) {
         groups.set(sub_job, []);
         order.push(sub_job);
@@ -777,6 +798,46 @@ export const BUDGET = {
       });
     }
     return order.map((sub_job) => ({ sub_job, items: groups.get(sub_job) }));
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Sub Jobs / Cost Codes catalogs -- flat v1.0 endpoints, project-scoped via a
+// project_id query param (not the nested /companies/.../projects/... path
+// BUDGET's v2.0 endpoint uses). Confirmed live and already in production use
+// in punch-worker's budget-boilerplate feature (src/index.js,
+// fetchProcoreCostCodes) for cost_codes; sub_jobs is the matching resource
+// for resolving a WBS flat_code's leading segment into the sub job's real
+// name instead of guessing from estimate/description text (Ben, 2026-12-01).
+// Build the lookup maps once per project and pass them into
+// BUDGET.groupLineItems/splitSubJob.
+// ---------------------------------------------------------------------------
+export const CATALOG = {
+  version: "v1.0",
+  costCodesPath: () => `/cost_codes`,
+  subJobsPath: () => `/sub_jobs`,
+
+  // cost_codes rows carry the code under full_code (e.g. "49-03-04-01-14")
+  // and the plain-language name under name -- keyed defensively in case a
+  // live row ever uses code/description instead.
+  costCodesByCode(rows) {
+    const map = new Map();
+    for (const c of rows || []) {
+      const code = c.full_code || c.code;
+      const name = c.name || c.description;
+      if (code && name) map.set(String(code), name);
+    }
+    return map;
+  },
+
+  // sub_jobs rows carry the WBS leading-segment code under code (e.g. "01")
+  // and the real sub job name under name (e.g. "Floor 2").
+  subJobsByCode(rows) {
+    const map = new Map();
+    for (const s of rows || []) {
+      if (s.code && s.name) map.set(String(s.code), s.name);
+    }
+    return map;
   },
 };
 

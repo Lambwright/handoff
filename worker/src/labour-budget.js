@@ -8,7 +8,7 @@
 
 import { json } from "./http.js";
 import { procoreFetch, procoreFetchAll } from "./procore.js";
-import { ESTIMATING, BUDGET } from "./procore-shapes.js";
+import { ESTIMATING, BUDGET, CATALOG } from "./procore-shapes.js";
 import { pmMayAccess } from "./auth.js";
 
 // GET /projects/:id/labour-budget — pc/admin only, same scope as build_budget.
@@ -50,7 +50,30 @@ export async function getLabourBudget({ params, env, sql, auth }) {
     );
   }
 
-  const groups = BUDGET.groupLineItems(items);
+  // Real sub job / cost code names from the project's own live catalogs,
+  // not inferred from wbs_code.description text (Ben, 2026-12-01). A fetch
+  // failure here shouldn't block the whole Labour Budget -- groupLineItems
+  // falls back to the old text-parsing behavior when a map comes back empty.
+  const [subJobRows, costCodeRows] = await Promise.all([
+    procoreFetchAll(env, CATALOG.subJobsPath(), {
+      version: CATALOG.version,
+      query: { project_id: project.procore_project_id },
+      perPage: 100,
+      maxPages: 5,
+    }).catch(() => []),
+    procoreFetchAll(env, CATALOG.costCodesPath(), {
+      version: CATALOG.version,
+      query: { project_id: project.procore_project_id },
+      perPage: 100,
+      maxPages: 20,
+    }).catch(() => []),
+  ]);
+  const catalogs = {
+    subJobsByCode: CATALOG.subJobsByCode(subJobRows),
+    costCodesByCode: CATALOG.costCodesByCode(costCodeRows),
+  };
+
+  const groups = BUDGET.groupLineItems(items, catalogs);
 
   return json({
     project: {
