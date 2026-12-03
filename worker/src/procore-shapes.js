@@ -780,9 +780,11 @@ export const BUDGET = {
   },
 
   // Raw budget_line_items -> the Labour Budget's shape:
-  // [{sub_job, items: [{description, budget_code, quantity, uom, hours}]}]
+  // [{sub_job, items: [{description, budget_code, budget_code_description, quantity, uom, hours}]}]
   // Insertion order preserved (first-seen sub job first); sub-job-less items
-  // collected under sub_job: null.
+  // collected under sub_job: null. budget_code_description is its own column
+  // (Ben, 2026-12-03) -- distinct from budget_code's "code - name" combined
+  // display, for a crew scanning straight down a column of plain names.
   groupLineItems(items, catalogs) {
     const order = [];
     const groups = new Map();
@@ -796,6 +798,7 @@ export const BUDGET = {
       groups.get(sub_job).push({
         description,
         budget_code,
+        budget_code_description: description,
         quantity: Number(li.quantity) || 0,
         uom,
         hours: uom.toLowerCase() === "hours" ? BUDGET.roundHoursDown(li.quantity) : null,
