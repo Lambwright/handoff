@@ -60,12 +60,11 @@ function wrap(text, font, size, maxWidth) {
 }
 
 const COLS = [
-  { key: "description", h: "Description", w: 230 },
+  { key: "description", h: "Description", w: 310 },
   { key: "budget_code", h: "Budget Code", w: 150 },
-  { key: "budget_code_description", h: "Budget Code Description", w: 140 },
-  { key: "quantity", h: "Qty", w: 60, right: true },
-  { key: "uom", h: "UoM", w: 55 },
-  { key: "hours", h: "Hours", w: 80, right: true },
+  { key: "quantity", h: "Qty", w: 70, right: true },
+  { key: "uom", h: "UoM", w: 70 },
+  { key: "hours", h: "Hours", w: 90, right: true },
 ];
 
 // data: { project: {name, project_number, po_number, customer}, proposal: {name, quote_nr} | null, groups: [{sub_job, items}] }
@@ -155,7 +154,6 @@ export async function buildLabourBudgetPdf(data) {
       const cells = {
         description: item.description,
         budget_code: item.budget_code,
-        budget_code_description: item.budget_code_description,
         quantity: String(item.quantity),
         uom: item.uom,
         hours: hoursText(item.hours),
