@@ -750,7 +750,11 @@ export const BUDGET = {
     if (subJobCode || resolvedCostCode) {
       return {
         sub_job: subJobCode ? catalogs.subJobsByCode.get(subJobCode) : null,
-        budget_code: budgetCode,
+        // Site crews reference the code+name pair as one unit -- same as
+        // Procore's own cost-code picker ("49-03-01-01-04 - Kitchen Island")
+        // and the Budget tool's own display (Ben, 2026-12-03) -- not the code
+        // alone with the name buried in a separate column.
+        budget_code: resolvedCostCode ? `${budgetCode} - ${resolvedCostCode}` : budgetCode,
         description: resolvedCostCode || desc,
       };
     }
