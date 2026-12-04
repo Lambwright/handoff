@@ -10,6 +10,7 @@ const APP_LINKS = [
   { name: "HANDOFF", url: "https://lambwright.github.io/handoff/" },
   { name: "LEDGER", url: "https://lambwright.github.io/ledger/" },
   { name: "CRM", url: "https://lambwright.github.io/crm/" },
+  { name: "SURVEY", url: "https://lambwright.github.io/survey/" },
 ];
 const HELM_LINK = { name: "HELM", url: "https://lambwright.github.io/helm/" };
 const CURRENT_APP = "HANDOFF";
