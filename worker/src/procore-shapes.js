@@ -50,9 +50,14 @@ export const BID_BOARD = {
 
   // The board's "Awarded" column = status COMPLETE and not archived (matches
   // the column's count of 230 exactly). The board's other columns map to
-  // status too: Lost->LOST, Estimating Queue->ESTIMATING, Submitted->
-  // BID_SUBMITTED, Watch List->DELAYED, Active 30-60->ACCEPTED, Active 60-90+
-  // ->IN_PROGRESS, Archived->archived:true.
+  // status too (relabeled by Estimating 2026-11-18 — added "On Hold (120
+  // days+)" and shifted every other column down one; "S/I Queue" is gone —
+  // confirmed via CRM/SCOUT against live per-status counts, not an API):
+  // Estimating Queue->TO_DO, Submitted (30 days)->ESTIMATING, Active (30-60
+  // days)->BID_SUBMITTED, Active (60-90 days)->ACCEPTED, On Hold (120
+  // days+)->IN_PROGRESS, Watch List->DELAYED, Awarded->COMPLETE, Lost ENA/
+  // CNA->LOST, Invitation (shows only when it has bids)->INVITATION,
+  // Archived->archived:true.
   isAwarded(bid) {
     return bid.status === "COMPLETE" && bid.archived === false;
   },
