@@ -7,21 +7,32 @@ import { verifyIdentity, resolveHandoffActor } from "./auth.js";
 import { procoreFetch } from "./procore.js";
 import { REGIONS, TIMEZONES, PROCORE_CUSTOM_FIELDS, fiscalYearOptionsPath, CURRENCY_OPTIONS, PAYMENT_TERMS_OPTIONS } from "./procore-shapes.js";
 
-// TEMPORARY diagnostic — an authenticated passthrough to an arbitrary Procore
-// REST path, used to nail down the real endpoint/response shapes the
-// TODO(sandbox) markers in procore-shapes.js are still guessing at. Same trick
-// punch-worker used (`/admin/procore-probe`). Admin-only. Delete this route and
-// handler once procore-shapes.js is filled in for real.
-//   POST /admin/procore-probe  { path, version?, method?, body?, query? }
+// TEMPORARY diagnostic — an authenticated, READ-ONLY passthrough to an
+// arbitrary Procore REST path, used to nail down the real endpoint/response
+// shapes the TODO(sandbox) markers in procore-shapes.js are still guessing
+// at. Same trick punch-worker used (`/admin/procore-probe`). Admin-only.
+// GET-only (2026-12-18 security sweep, Ben): this used to accept any method,
+// which meant a standing arbitrary-Procore-WRITE capability behind only an
+// admin-role check — narrowed to match TALLY's version. The 4 remaining
+// TODO(sandbox) markers that need a live POST/PATCH to confirm (project
+// creation, Directory company creation, the PO upload endpoint, estimate
+// renaming) should each get their own deliberate one-off probe when tackled,
+// not a standing write-capable route. Delete this route and handler entirely
+// once procore-shapes.js has no TODO(sandbox) markers left.
+//   GET /admin/procore-probe  { path, version?, query? }  (as a POST body —
+//   left as POST since query/path/version don't fit cleanly in a GET's own
+//   query string, but no write method is accepted)
 export async function procoreProbe({ request, env }) {
   const b = await request.json().catch(() => ({}));
   if (!b.path) {
     return json({ error: "invalid_request", detail: 'path is required, e.g. "/companies/<co>/project_stages"' }, 400);
   }
+  if (b.method && b.method.toUpperCase() !== "GET") {
+    return json({ error: "invalid_request", detail: "This probe is read-only — GET only, no method override." }, 400);
+  }
   const result = await procoreFetch(env, b.path, {
-    method: b.method || "GET",
+    method: "GET",
     version: b.version || "v1.0",
-    body: b.body,
     query: b.query,
   });
   return json(result);
